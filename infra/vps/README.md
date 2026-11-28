@@ -17,6 +17,8 @@ Personal applications run in the separate Dokploy project `personal`.
 The [TeamSpeak 6 runbook](teamspeak/README.md) covers the permanent server
 using the official image, SQLite, a local named volume, and manual deployments.
 VPS operation is confirmed; S3 volume backups and restore testing remain pending.
+The [Minecraft runbook](minecraft/README.md) covers the Fabric server at
+`mine.diogo-nb.com.br`.
 
 ## Network
 

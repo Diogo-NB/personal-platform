@@ -17,7 +17,7 @@ cleanup verification.
 
 `PersonalPlatformDnsStack` owns the retained Route 53 public hosted zone for
 `diogo-nb.com.br`, delegated from Registro.br. `vps.diogo-nb.com.br` holds the
-VPS address; `auth`, `dokploy`, `investflow`, and `teamspeak` alias it. Moving
+VPS address; `auth`, `dokploy`, `investflow`, `mine`, and `teamspeak` alias it. Moving
 servers changes only the address in `dns/stack.go`. Add a name to
 `vpsServiceNames` for each new VPS service.
 

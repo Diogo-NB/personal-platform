@@ -1,5 +1,8 @@
 /bin/
 
+# Server jars are downloaded by the Minecraft image at the pinned versions.
+/infra/vps/minecraft/*.jar
+
 # Retired application directories may still contain local secrets and build output.
 /apps/dns-updater/
 /apps/ts6/
