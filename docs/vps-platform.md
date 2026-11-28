@@ -49,12 +49,12 @@ otherwise.
 | NestJS API (heap 256 MB)             | 384 MB  | ~170 MB idle                          |
 | Web (nginx)                          | 32 MB   | ~10 MB                                |
 | TeamSpeak 6                          | 256 MiB | ~150 MB; VPS operation confirmed |
-| Minecraft Fabric (heap 3.25 GiB fixed) | 4.5 GiB | ~3.6 GiB from startup (pre-touched heap) |
+| Minecraft Fabric (heap 3.5 GiB fixed) | 4.75 GiB | ~4 GiB from startup (pre-touched heap) |
 | **Core total**                       |         | **~3.3 GB, over half the host free** |
 
 Minecraft is outside the core total and takes what is left: with it at its limit
-and the rest at their 2026-11-28 use, about 7.3 GiB is allocated, leaving page
-cache for PostgreSQL. Minecraft has no swap and the highest OOM priority, so
+and the rest at their 2026-11-28 use, about 7.5 GiB of 7.75 is allocated, so
+little page cache is left for PostgreSQL. Minecraft has no swap and the highest OOM priority, so
 memory pressure stops it rather than the other services. Measured on 2026-11-28 before it was deployed, 2.8 GiB was in use and
 5.0 GiB available.
 

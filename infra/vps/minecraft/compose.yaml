@@ -4,7 +4,7 @@ services:
     restart: unless-stopped
     stop_grace_period: 90s
     oom_score_adj: 500
-    memswap_limit: 4608m
+    memswap_limit: 4864m
     tty: true
     stdin_open: true
     environment:
@@ -13,7 +13,7 @@ services:
       VERSION: '26.3'
       FABRIC_LOADER_VERSION: 0.20.1
       FABRIC_LAUNCHER_VERSION: 1.1.2
-      MEMORY: 3328M
+      MEMORY: 3584M
       USE_AIKAR_FLAGS: 'true'
       TZ: America/Sao_Paulo
       ONLINE_MODE: 'false'
@@ -24,11 +24,17 @@ services:
         lithium:Lal8mJGR
         ferrite-core:d5ddUdiB
         krypton:UugdIYJw
+        jei:M6ByCb5N
+        mezzconfig:26GXFp06
+        xaeros-minimap:MfxfgXaO
+        chunky:86FKD9qx
+      MODS: https://github.com/Vladeezyy/reterraforged/releases/download/v0.0.34-26.3/reterraforged-0.0.34-fabric-26.3.jar
+      DATAPACKS: https://github.com/Vladeezyy/reterraforged/releases/download/v0.0.34-26.3/reterraforged-preset-26.3.zip
       MAX_PLAYERS: '10'
-      VIEW_DISTANCE: '8'
-      SIMULATION_DISTANCE: '6'
-      DIFFICULTY: normal
-      MOTD: diogo-nb
+      VIEW_DISTANCE: '10'
+      SIMULATION_DISTANCE: '8'
+      DIFFICULTY: hard
+      MOTD: TRIBO
       ENABLE_QUERY: 'false'
     ports:
       - '25565:25565/tcp'
@@ -38,7 +44,7 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 4608m
+          memory: 4864m
     logging:
       driver: json-file
       options:
