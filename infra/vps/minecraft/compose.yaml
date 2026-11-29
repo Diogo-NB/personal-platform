@@ -15,6 +15,7 @@ services:
       FABRIC_LAUNCHER_VERSION: 1.1.2
       MEMORY: 3584M
       USE_AIKAR_FLAGS: 'true'
+      JVM_OPTS: -Xlog:gc:file=/data/logs/gc.log:time,uptime:filecount=5,filesize=10M
       TZ: America/Sao_Paulo
       ONLINE_MODE: 'true'
       ENABLE_WHITELIST: 'true'
@@ -29,6 +30,9 @@ services:
         mezzconfig:26GXFp06
         xaeros-minimap:MfxfgXaO
         chunky:86FKD9qx
+        spark:e3hsPc1o
+        servercore:YNdFPSov
+        debugify:FMaS2nZn
       MODS: https://github.com/Vladeezyy/reterraforged/releases/download/v0.0.34-26.3/reterraforged-0.0.34-fabric-26.3.jar
       DATAPACKS: https://github.com/Vladeezyy/reterraforged/releases/download/v0.0.34-26.3/reterraforged-preset-26.3.zip
       MAX_PLAYERS: '10'

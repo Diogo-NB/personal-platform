@@ -18,6 +18,9 @@ which Minecraft 26.3 requires. On every start it installs Fabric Loader
 | [MezzConfig](https://modrinth.com/mod/mezzconfig) | 0.7.1 (beta) | Configuration library that JEI requires |
 | [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap) | 26.6.2 | Detects each world, so waypoints stay separate per dimension and world, and adds server-side settings for what the minimap may show |
 | [Chunky](https://modrinth.com/mod/chunky) | 1.5.66 | Generates terrain ahead of time, so players do not wait for it |
+| [spark](https://modrinth.com/mod/spark) | 1.10.187 | Profiler: heap, GC pauses, tick times and CPU use |
+| [ServerCore](https://modrinth.com/mod/servercore) | 1.5.21 | Server optimizations: lower tick rate for entities far from players, item and XP merging, mob and breeding caps |
+| [Debugify](https://modrinth.com/mod/debugify) | 26.3.0.0 | Fixes for known vanilla bugs, some of them performance bugs |
 | [ReTerraForged](https://github.com/Vladeezyy/reterraforged) (Vladeezyy's fork, LGPL-3.0) | 0.0.34 | TerraForged-style terrain: continents, mountain ranges, river networks, erosion |
 
 ReTerraForged is not on Modrinth. `MODS` downloads its jar from the GitHub
@@ -150,6 +153,51 @@ Generating new terrain is the heaviest load. Watch tick times with
 lower the view distance first. Watch for Hostinger CPU throttling under
 sustained load; the CPU-credit question in `docs/vps-platform.md` is still
 open.
+
+## Measuring memory
+
+The heap is fixed and pre-touched, so container memory always shows it in
+full; it does not show how much of it the game needs. Two sources do:
+
+- **GC log**, `/data/logs/gc.log`, rotated at 10 MiB across five files
+  (`JVM_OPTS` in Compose). Each garbage collection writes one line, for
+  example `Pause Young (Normal) (G1 Evacuation Pause) 2950M->1180M(3584M) 12.4ms`:
+  the heap before, the heap still in use after, the heap size, and the pause.
+  The highest "after" value during a busy session is what the game holds.
+- **spark**, from the container's terminal:
+
+  ```sh
+  rcon-cli spark health      # heap, tick times, CPU, GC now
+  rcon-cli spark gc          # collections since startup: count, durations
+  rcon-cli spark profiler start --timeout 300   # 5-minute CPU profile, then a report link
+  ```
+
+  Profiler and heap reports are uploaded to spark's viewer site to be read.
+
+To summarise the GC log after a session:
+
+```sh
+grep -h 'Pause' /data/logs/gc.log* | grep -oE '[0-9]+M->[0-9]+M\([0-9]+M\) [0-9.]+ms' \
+  | awk -F'[->M()ms ]+' '{ if ($2>a) a=$2; if ($4>p) p=$4; n++ } END { print n" pauses, max heap after GC "a" MiB, longest pause "p" ms" }'
+```
+
+Size the heap at about 1.5 to 2 times the largest "after" value, and keep
+about 0.5 GiB between the heap and the container limit: memory outside the
+heap measured about 400 MiB under Chunky load on 2026-11-29. On that day, with
+Chunky running, the other containers used 1,948 MiB (3,168 MiB at their
+separate peaks, Dokploy the largest at 1,357), the host had 1,530 MiB
+available, memory pressure was zero, and no process had been OOM-killed.
+
+## ServerCore
+
+ServerCore's settings are in `/data/config/servercore/`, created on first
+start. Its **dynamic** section can lower view distance, simulation distance,
+chunk-tick distance and mob caps when ticks average above `target-mspt` (35 by
+default), and raise them again afterwards. It is off by default, so
+`VIEW_DISTANCE` and `SIMULATION_DISTANCE` from Compose apply. When it is on,
+the values listed under `dynamic` override `server.properties`; set their
+maximums to 10 and 8 to match. Its entity activation range, item and XP
+merging and caps are on by default. Restart the server after editing.
 
 ## World generation
 
