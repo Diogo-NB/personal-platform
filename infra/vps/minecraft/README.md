@@ -18,6 +18,9 @@ which Minecraft 26.3 requires. On every start it installs Fabric Loader
 | [MezzConfig](https://modrinth.com/mod/mezzconfig) | 0.7.1 (beta) | Configuration library that JEI requires |
 | [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap) | 26.6.2 | Detects each world, so waypoints stay separate per dimension and world, and adds server-side settings for what the minimap may show |
 | [Chunky](https://modrinth.com/mod/chunky) | 1.5.66 | Generates terrain ahead of time, so players do not wait for it |
+| [spark](https://modrinth.com/mod/spark) | 1.10.187 | Profiler: heap, GC pauses, tick times and CPU use |
+| [ServerCore](https://modrinth.com/mod/servercore) | 1.5.21 | Server optimizations: lower tick rate for entities far from players, item and XP merging, mob and breeding caps |
+| [Debugify](https://modrinth.com/mod/debugify) | 26.3.0.0 | Fixes for known vanilla bugs, some of them performance bugs |
 | [ReTerraForged](https://github.com/Vladeezyy/reterraforged) (Vladeezyy's fork, LGPL-3.0) | 0.0.34 | TerraForged-style terrain: continents, mountain ranges, river networks, erosion |
 
 ReTerraForged is not on Modrinth. `MODS` downloads its jar from the GitHub
@@ -45,34 +48,46 @@ Client-only mods do not go on the server. They are installed by each player:
 
 ## Access
 
-The server runs in **offline mode** with no whitelist, ban list or password.
-Minecraft has no built-in join password; adding one needs a mod such as
-EasyAuth, which this first deployment leaves out. Anyone who knows the address
-can join, under any username, without a Microsoft account.
+The server runs in **online mode** with an enforced **whitelist**:
 
-Because any username can be claimed by anyone:
+- **Online mode** makes Mojang verify each player's Microsoft account on join,
+  so nobody can play under someone else's name. Skins load normally.
+- **The whitelist** admits only the accounts added to it. `ENFORCE_WHITELIST`
+  also kicks a player who is online when they are removed.
 
-- **Make nobody an operator.** Someone joining under an operator's name gets
-  that operator's powers. Run admin commands from the server console instead:
+Manage the whitelist from the container's terminal, or on the VPS with
+`docker exec -i <container>` before each command:
 
-  ```sh
-  docker exec -i <container> rcon-cli <command>
-  ```
+```sh
+rcon-cli whitelist add <player>
+rcon-cli whitelist remove <player>
+rcon-cli whitelist list
+rcon-cli op <player>
+```
 
-  RCON listens only inside the container, with a password the image
-  generates.
-- A player can join as someone else and use their inventory and location.
-- Skins do not load. Player data is keyed by offline UUIDs, so switching to
-  online mode later gives every player a new, empty inventory unless the data
-  is migrated.
+The lists are saved in `whitelist.json` and `ops.json` in the data volume and
+survive redeploys. An empty whitelist turns everyone away, including you, so
+add players right after the first deploy. RCON listens only inside the
+container, with a password the image generates; never publish port `25575`.
 
-To restrict access later, either turn online mode and the whitelist back on
-(`ONLINE_MODE: 'true'`, `ENABLE_WHITELIST: 'true'`, `ENFORCE_WHITELIST: 'true'`)
-or add EasyAuth (`easyauth:tg9zq3cP` for 3.5.2) with its global password. That
-mod was tested on 2026-11-28: set `premium-auto-login=false` in
-`config/EasyAuth/main.conf`, then run `auth setGlobalPassword '<password>'`.
-Only the BCRYPT hash is stored, in `config/EasyAuth/technical.conf`, so the
-password stays out of Git.
+A login mod such as AuthMe or EasyAuth adds nothing in online mode, because
+Mojang already verifies the account. Online mode and the whitelist do not
+protect against:
+
+- **A whitelisted player griefing, or a mod corrupting the world.** Volume
+  backups are the only remedy; see [Storage and backups](#storage-and-backups).
+- **Traffic floods.** Nothing in the game stops them; they depend on
+  Hostinger's network. The address is not advertised, which keeps the risk low.
+- **Operators.** Op only people you trust: operators can change the
+  whitelist, gamemode and world.
+
+### Switching from offline mode
+
+Player data is keyed by UUID. The first test deployment ran in offline mode,
+where UUIDs are derived from the username; online mode uses the account's real
+UUID. Players who joined during that test start again with an empty inventory
+at spawn, and entries in `ops.json` or `whitelist.json` from that time do not
+match. Add players again with the commands above. The world is unchanged.
 
 ## Deployment
 
@@ -107,7 +122,15 @@ password stays out of Git.
    VPS should print only Docker's listener for this container. Then allow
    inbound `25565/TCP` in Hostinger's panel firewall. Do not open RCON
    (`25575`) or query ports.
-6. **Connect** to `mine.diogo-nb.com.br` from Minecraft Java 26.3.
+6. **Whitelist.** Add yourself and the other players, and op yourself, from
+   the container's terminal (see [Access](#access)):
+
+   ```sh
+   rcon-cli whitelist add <player>
+   rcon-cli op <player>
+   ```
+
+7. **Connect** to `mine.diogo-nb.com.br` from Minecraft Java 26.3.
 
 ## Resources
 
@@ -130,6 +153,51 @@ Generating new terrain is the heaviest load. Watch tick times with
 lower the view distance first. Watch for Hostinger CPU throttling under
 sustained load; the CPU-credit question in `docs/vps-platform.md` is still
 open.
+
+## Measuring memory
+
+The heap is fixed and pre-touched, so container memory always shows it in
+full; it does not show how much of it the game needs. Two sources do:
+
+- **GC log**, `/data/logs/gc.log`, rotated at 10 MiB across five files
+  (`JVM_OPTS` in Compose). Each garbage collection writes one line, for
+  example `Pause Young (Normal) (G1 Evacuation Pause) 2950M->1180M(3584M) 12.4ms`:
+  the heap before, the heap still in use after, the heap size, and the pause.
+  The highest "after" value during a busy session is what the game holds.
+- **spark**, from the container's terminal:
+
+  ```sh
+  rcon-cli spark health      # heap, tick times, CPU, GC now
+  rcon-cli spark gc          # collections since startup: count, durations
+  rcon-cli spark profiler start --timeout 300   # 5-minute CPU profile, then a report link
+  ```
+
+  Profiler and heap reports are uploaded to spark's viewer site to be read.
+
+To summarise the GC log after a session:
+
+```sh
+grep -h 'Pause' /data/logs/gc.log* | grep -oE '[0-9]+M->[0-9]+M\([0-9]+M\) [0-9.]+ms' \
+  | awk -F'[->M()ms ]+' '{ if ($2>a) a=$2; if ($4>p) p=$4; n++ } END { print n" pauses, max heap after GC "a" MiB, longest pause "p" ms" }'
+```
+
+Size the heap at about 1.5 to 2 times the largest "after" value, and keep
+about 0.5 GiB between the heap and the container limit: memory outside the
+heap measured about 400 MiB under Chunky load on 2026-11-29. On that day, with
+Chunky running, the other containers used 1,948 MiB (3,168 MiB at their
+separate peaks, Dokploy the largest at 1,357), the host had 1,530 MiB
+available, memory pressure was zero, and no process had been OOM-killed.
+
+## ServerCore
+
+ServerCore's settings are in `/data/config/servercore/`, created on first
+start. Its **dynamic** section can lower view distance, simulation distance,
+chunk-tick distance and mob caps when ticks average above `target-mspt` (35 by
+default), and raise them again afterwards. It is off by default, so
+`VIEW_DISTANCE` and `SIMULATION_DISTANCE` from Compose apply. When it is on,
+the values listed under `dynamic` override `server.properties`; set their
+maximums to 10 and 8 to match. Its entity activation range, item and XP
+merging and caps are on by default. Restart the server after editing.
 
 ## World generation
 
