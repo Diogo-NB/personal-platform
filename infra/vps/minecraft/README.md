@@ -21,6 +21,9 @@ which Minecraft 26.3 requires. On every start it installs Fabric Loader
 | [spark](https://modrinth.com/mod/spark) | 1.10.187 | Profiler: heap, GC pauses, tick times and CPU use |
 | [ServerCore](https://modrinth.com/mod/servercore) | 1.5.21 | Server optimizations: lower tick rate for entities far from players, item and XP merging, mob and breeding caps |
 | [Debugify](https://modrinth.com/mod/debugify) | 26.3.0.0 | Fixes for known vanilla bugs, some of them performance bugs |
+| [Cloth Config](https://modrinth.com/mod/cloth-config) | 26.3.161 | Configuration library that AutoTools requires |
+| [FallingTree](https://modrinth.com/mod/fallingtree) | 26.3.0.5 | Cutting one log fells the whole tree. Server-side, works with vanilla clients |
+| [AutoTools](https://modrinth.com/mod/minecraft_autotools) | 3.4.3 | Switches to the best tool in the inventory for the block or mob. Needed on both server and client |
 | [ReTerraForged](https://github.com/Vladeezyy/reterraforged) (Vladeezyy's fork, LGPL-3.0) | 0.0.34 | TerraForged-style terrain: continents, mountain ranges, river networks, erosion |
 
 ReTerraForged is not on Modrinth. `MODS` downloads its jar from the GitHub
@@ -32,8 +35,8 @@ image, so compare that hash after an update
 (`sha256sum /data/mods/reterraforged-*.jar` in the container).
 
 None of the Modrinth mods is required on the client, so players can join with an unmodded
-26.3 client. JEI and Xaero's Minimap only do something for players who also
-install them.
+26.3 client. JEI, Xaero's Minimap and AutoTools only do something for players
+who also install them.
 
 Client-only mods do not go on the server. They are installed by each player:
 
@@ -44,7 +47,7 @@ Client-only mods do not go on the server. They are installed by each player:
 | [Continuity](https://modrinth.com/mod/continuity) | 3.0.1 |
 | [BetterF3](https://modrinth.com/mod/betterf3) | 20.0.0, which requires [Cloth Config](https://modrinth.com/mod/cloth-config) |
 | [MezzConfigGUI](https://modrinth.com/mod/mezzconfiggui) | 0.6.6 (optional settings screen for JEI) |
-| JEI, MezzConfig, Xaero's Minimap, ReTerraForged | Same versions as the server |
+| JEI, MezzConfig, Xaero's Minimap, ReTerraForged, AutoTools, Cloth Config | Same versions as the server |
 
 ## Access
 
@@ -159,8 +162,10 @@ open.
 The heap is fixed and pre-touched, so container memory always shows it in
 full; it does not show how much of it the game needs. Two sources do:
 
-- **GC log**, `/data/logs/gc.log`, rotated at 10 MiB across five files
-  (`JVM_OPTS` in Compose). Each garbage collection writes one line, for
+- **GC log**, `/data/gc.log`, rotated at 10 MiB across five files
+  (`JVM_OPTS` in Compose). It lives in `/data` rather than `/data/logs`
+  because the JVM opens it before Minecraft creates `logs/`, and on a fresh
+  volume a missing directory stops the JVM from starting. Each garbage collection writes one line, for
   example `Pause Young (Normal) (G1 Evacuation Pause) 2950M->1180M(3584M) 12.4ms`:
   the heap before, the heap still in use after, the heap size, and the pause.
   The highest "after" value during a busy session is what the game holds.
@@ -177,7 +182,7 @@ full; it does not show how much of it the game needs. Two sources do:
 To summarise the GC log after a session:
 
 ```sh
-grep -h 'Pause' /data/logs/gc.log* | grep -oE '[0-9]+M->[0-9]+M\([0-9]+M\) [0-9.]+ms' \
+grep -h 'Pause' /data/gc.log* | grep -oE '[0-9]+M->[0-9]+M\([0-9]+M\) [0-9.]+ms' \
   | awk -F'[->M()ms ]+' '{ if ($2>a) a=$2; if ($4>p) p=$4; n++ } END { print n" pauses, max heap after GC "a" MiB, longest pause "p" ms" }'
 ```
 
