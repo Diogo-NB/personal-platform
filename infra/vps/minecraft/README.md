@@ -45,34 +45,46 @@ Client-only mods do not go on the server. They are installed by each player:
 
 ## Access
 
-The server runs in **offline mode** with no whitelist, ban list or password.
-Minecraft has no built-in join password; adding one needs a mod such as
-EasyAuth, which this first deployment leaves out. Anyone who knows the address
-can join, under any username, without a Microsoft account.
+The server runs in **online mode** with an enforced **whitelist**:
 
-Because any username can be claimed by anyone:
+- **Online mode** makes Mojang verify each player's Microsoft account on join,
+  so nobody can play under someone else's name. Skins load normally.
+- **The whitelist** admits only the accounts added to it. `ENFORCE_WHITELIST`
+  also kicks a player who is online when they are removed.
 
-- **Make nobody an operator.** Someone joining under an operator's name gets
-  that operator's powers. Run admin commands from the server console instead:
+Manage the whitelist from the container's terminal, or on the VPS with
+`docker exec -i <container>` before each command:
 
-  ```sh
-  docker exec -i <container> rcon-cli <command>
-  ```
+```sh
+rcon-cli whitelist add <player>
+rcon-cli whitelist remove <player>
+rcon-cli whitelist list
+rcon-cli op <player>
+```
 
-  RCON listens only inside the container, with a password the image
-  generates.
-- A player can join as someone else and use their inventory and location.
-- Skins do not load. Player data is keyed by offline UUIDs, so switching to
-  online mode later gives every player a new, empty inventory unless the data
-  is migrated.
+The lists are saved in `whitelist.json` and `ops.json` in the data volume and
+survive redeploys. An empty whitelist turns everyone away, including you, so
+add players right after the first deploy. RCON listens only inside the
+container, with a password the image generates; never publish port `25575`.
 
-To restrict access later, either turn online mode and the whitelist back on
-(`ONLINE_MODE: 'true'`, `ENABLE_WHITELIST: 'true'`, `ENFORCE_WHITELIST: 'true'`)
-or add EasyAuth (`easyauth:tg9zq3cP` for 3.5.2) with its global password. That
-mod was tested on 2026-11-28: set `premium-auto-login=false` in
-`config/EasyAuth/main.conf`, then run `auth setGlobalPassword '<password>'`.
-Only the BCRYPT hash is stored, in `config/EasyAuth/technical.conf`, so the
-password stays out of Git.
+A login mod such as AuthMe or EasyAuth adds nothing in online mode, because
+Mojang already verifies the account. Online mode and the whitelist do not
+protect against:
+
+- **A whitelisted player griefing, or a mod corrupting the world.** Volume
+  backups are the only remedy; see [Storage and backups](#storage-and-backups).
+- **Traffic floods.** Nothing in the game stops them; they depend on
+  Hostinger's network. The address is not advertised, which keeps the risk low.
+- **Operators.** Op only people you trust: operators can change the
+  whitelist, gamemode and world.
+
+### Switching from offline mode
+
+Player data is keyed by UUID. The first test deployment ran in offline mode,
+where UUIDs are derived from the username; online mode uses the account's real
+UUID. Players who joined during that test start again with an empty inventory
+at spawn, and entries in `ops.json` or `whitelist.json` from that time do not
+match. Add players again with the commands above. The world is unchanged.
 
 ## Deployment
 
@@ -107,7 +119,15 @@ password stays out of Git.
    VPS should print only Docker's listener for this container. Then allow
    inbound `25565/TCP` in Hostinger's panel firewall. Do not open RCON
    (`25575`) or query ports.
-6. **Connect** to `mine.diogo-nb.com.br` from Minecraft Java 26.3.
+6. **Whitelist.** Add yourself and the other players, and op yourself, from
+   the container's terminal (see [Access](#access)):
+
+   ```sh
+   rcon-cli whitelist add <player>
+   rcon-cli op <player>
+   ```
+
+7. **Connect** to `mine.diogo-nb.com.br` from Minecraft Java 26.3.
 
 ## Resources
 

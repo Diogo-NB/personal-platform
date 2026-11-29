@@ -16,8 +16,9 @@ services:
       MEMORY: 3584M
       USE_AIKAR_FLAGS: 'true'
       TZ: America/Sao_Paulo
-      ONLINE_MODE: 'false'
-      ENFORCE_SECURE_PROFILE: 'false'
+      ONLINE_MODE: 'true'
+      ENABLE_WHITELIST: 'true'
+      ENFORCE_WHITELIST: 'true'
       MODRINTH_DOWNLOAD_DEPENDENCIES: none
       MODRINTH_PROJECTS: |
         fabric-api:lPHkrIVF
