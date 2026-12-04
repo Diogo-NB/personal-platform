@@ -1,6 +1,6 @@
 services:
   personal-teamspeak6:
-    image: teamspeaksystems/teamspeak6-server:6.0.0-beta13.1
+    image: teamspeaksystems/teamspeak6-server:6.0.0-beta14
     platform: linux/amd64
     restart: unless-stopped
     stop_grace_period: 120s
