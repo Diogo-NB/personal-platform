@@ -141,7 +141,7 @@ The VPS has 2 vCPU and 7.8 GiB of RAM shared with every other service.
 
 | Setting | Value | Reason |
 |---|---|---|
-| Container memory | 4.75 GiB | What is left after the other services' use: 5,092 MiB was available with Minecraft stopped on 2026-11-28, so this leaves about 230 MiB. 5 GiB or more would push the other services into swap |
+| Container memory | 4.5 GiB | Fits what the other services leave: 5,092 MiB was available with Minecraft stopped on 2026-11-28, so this leaves about 480 MiB, or about 230 MiB with InvestFlow's MCP server at its 256 MB limit. 5 GiB or more would push the other services into swap |
 | Heap | 3.5 GiB, fixed (`-Xms` = `-Xmx`, pre-touched) | The whole heap is resident from startup, so the footprint is known at deploy time instead of growing later. Memory outside the heap was about 0.5 GiB at idle in local tests, leaving room for more under load |
 | Swap | None (`memswap_limit` = memory limit) | A swapped-out JVM heap makes garbage collection stall and loads the disk the other services use |
 | OOM priority | `oom_score_adj: 500` | If the host runs out of memory, the kernel kills Minecraft before PostgreSQL, Keycloak or the apps |
@@ -149,7 +149,7 @@ The VPS has 2 vCPU and 7.8 GiB of RAM shared with every other service.
 | View / simulation distance | 10 / 8 chunks | Chunk loading and ticking are the main CPU cost |
 | Maximum players | 10 | Within what two vCPUs can run |
 
-If the container reaches its limit, Docker restarts only Minecraft; check for OOM restarts in Dokploy or Beszel. Dokploy's own server has no memory limit and used about 1 GB after 28 days of uptime. If the other services' use grows past about 3 GiB, lower `MEMORY` and the limit together.
+If the container reaches its limit, Docker restarts only Minecraft; check for OOM restarts in Dokploy or Beszel. Dokploy's own server has no memory limit and used about 1 GB after 28 days of uptime. If the other services' use grows past about 3.25 GiB, lower `MEMORY` and the limit together.
 
 Generating new terrain is the heaviest load. Watch tick times with
 `rcon-cli tick query`; values that stay above 50 ms mean the server is lagging. If it lags,

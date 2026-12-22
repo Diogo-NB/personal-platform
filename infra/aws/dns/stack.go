@@ -25,6 +25,7 @@ var vpsServiceNames = []string{
 	"auth",
 	"dokploy",
 	"investflow",
+	"mcp.investflow",
 	"mine",
 	"teamspeak",
 }

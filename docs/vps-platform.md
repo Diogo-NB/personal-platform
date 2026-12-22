@@ -30,7 +30,8 @@ DNS stack is described in [`infra/aws/README.md`](../infra/aws/README.md#dns).
 | Memory            | Every container has a memory limit. Node apps set `--max-old-space-size` below it; Keycloak sets `JAVA_OPTS_KC_HEAP`.                                                                                                                                                                                                                           |
 
 Domains in use: `auth.diogo-nb.com.br` (Keycloak), `dokploy.diogo-nb.com.br`
-(Dokploy panel), `investflow.diogo-nb.com.br` (InvestFlow).
+(Dokploy panel), `investflow.diogo-nb.com.br` (InvestFlow),
+`mcp.investflow.diogo-nb.com.br` (InvestFlow's MCP server, not deployed yet).
 `teamspeak.diogo-nb.com.br` serves the permanent VPS TeamSpeak server; its DNS
 alias has been deployed through `PersonalPlatformDnsStack`.
 `mine.diogo-nb.com.br` serves the Minecraft Fabric server; see
@@ -47,16 +48,23 @@ otherwise.
 | PostgreSQL                           | 1 GiB   | ~0.07–0.3 GB                          |
 | Keycloak (heap ≤ 384 MiB)            | 768 MiB | ~490 MiB after startup                |
 | NestJS API (heap 256 MB)             | 384 MB  | ~170 MB idle                          |
+| InvestFlow MCP server (heap 128 MB)  | 256 MB  | 112 MiB peak over 200 tool calls; not deployed yet |
 | Web (nginx)                          | 32 MB   | ~10 MB                                |
 | TeamSpeak 6                          | 256 MiB | ~150 MB; VPS operation confirmed |
-| Minecraft Fabric (heap 3.5 GiB fixed) | 4.75 GiB | ~4 GiB from startup (pre-touched heap) |
-| **Core total**                       |         | **~3.3 GB, over half the host free** |
+| Minecraft Fabric (heap 3.5 GiB fixed) | 4.5 GiB | ~4 GiB from startup (pre-touched heap) |
+| **Core total**                       |         | **~3.4 GB, over half the host free** |
 
 Minecraft is outside the core total and takes what is left: with it at its limit
-and the rest at their 2026-11-28 use, about 7.5 GiB of 7.75 is allocated, so
+and the rest at their 2026-11-28 use, about 7.3 GiB of 7.75 is allocated, so
 little page cache is left for PostgreSQL. Minecraft has no swap and the highest OOM priority, so
 memory pressure stops it rather than the other services. Measured on 2026-11-28 before it was deployed, 2.8 GiB was in use and
 5.0 GiB available.
+
+Those figures predate InvestFlow's MCP server. Minecraft's limit leaves about
+480 MiB of the memory available that day, and about 230 MiB with the MCP server
+at its full 256 MB limit. If the host runs short, lower Minecraft's heap and
+limit together; see
+[its runbook](../infra/vps/minecraft/README.md#resources).
 
 Keycloak's image sets `-XX:InitialRAMPercentage=50 -XX:MaxRAMPercentage=70`.
 Without an explicit heap and container limit it can grow to about 70% of the
@@ -104,7 +112,9 @@ Requirements read from the InvestFlow repository (`docker-compose.yml`,
 - **Keycloak:** realm `investflow`, configured by hand as described below.
   The API validates tokens against the realm's public keys and requires
   `aud` to contain `investflow-api`; it never authenticates to Keycloak, so
-  it needs no client secret. The realm export in InvestFlow's
+  it needs no client secret. The MCP server does authenticate, as the client
+  `investflow-mcp`, with its secret in Dokploy as `MCP_CLIENT_SECRET`. The
+  realm export in InvestFlow's
   `infra/local-kc/realms/` is for local development only: it seeds the public
   account `investflow-dev` and must never be imported in production.
 - **AWS:** its IAM user `investflow-api` works only from the VPS's public
@@ -113,7 +123,9 @@ Requirements read from the InvestFlow repository (`docker-compose.yml`,
   `vps.diogo-nb.com.br`.
 - **Network:** `investflow-migrate`, `investflow-api` and `investflow-web`
   join `dokploy-network`, the first two to reach PostgreSQL and the web
-  container for Traefik.
+  container for Traefik. `investflow-mcp` joins it too, for Traefik and to
+  call the API at `http://investflow-api:3000/api`; it has no database or AWS
+  access.
 - **Deployment:** live since `v0.1.0` (2026-10-31), released by version
   tags. How it works is in InvestFlow's `docs/architecture/deployment.md`;
   the procedures are in its `infra/dokploy/README.md`.
@@ -148,6 +160,24 @@ Clients:
   scopes kept: `basic`, `profile`, `email`, `web-origins`, `acr`; removed:
   `offline_access`, `roles`, `address`, `phone`, `organization`,
   `microprofile-jwt`.
+
+Clients for the MCP server, **not created yet**. The setup order and the
+reasons are in "Set up the MCP server" in InvestFlow's
+`infra/dokploy/README.md`. `investflow-api` and `investflow-web` do not change.
+Both are confidential, with full scope allowed off and only the default client
+scopes `basic`, `profile`, `email` and `acr`. Each has an **Audience** mapper in
+its dedicated scope, added to the access token and token introspection only.
+
+- **`investflow-mcp`:** the MCP server itself. It exchanges an assistant's
+  token for one the API accepts, for the same user. Standard Token Exchange
+  only, every other flow off, no redirect URIs, no optional client scopes.
+  Mapper `investflow-api-audience`, included client audience `investflow-api`.
+- **`investflow-mcp-claude`:** Claude's login on web, desktop and mobile.
+  Standard flow only, PKCE `S256` required, only redirect URI
+  `https://claude.ai/api/mcp/auth_callback`, optional client scope
+  `offline_access`. Mapper `investflow-mcp-audience`, included client audience
+  `investflow-mcp`. Users need the `offline_access` realm role, part of
+  `default-roles-investflow`, or Claude's login fails.
 
 A correct access token for a user (Clients → `investflow-web` → Client
 scopes → Evaluate) has `aud` `investflow-api`, `iss`

@@ -4,7 +4,7 @@ services:
     restart: unless-stopped
     stop_grace_period: 90s
     oom_score_adj: 500
-    memswap_limit: 4864m
+    memswap_limit: 4608m
     tty: true
     stdin_open: true
     environment:
@@ -52,7 +52,7 @@ services:
       resources:
         limits:
           cpus: '1.5'
-          memory: 4864m
+          memory: 4608m
     logging:
       driver: json-file
       options:
